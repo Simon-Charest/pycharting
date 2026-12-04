@@ -113,3 +113,15 @@ TABLE IF NOT EXISTS sessions
     , expires TEXT NOT NULL
 )
 ;
+
+-- Every sign-in attempt, kept for the Logs page: when (UTC), from where, under which name, and whether it worked
+CREATE
+TABLE IF NOT EXISTS login_attempts
+(
+    id INTEGER PRIMARY KEY
+    , attempted TEXT NOT NULL DEFAULT (DATETIME('now'))
+    , ip TEXT
+    , username TEXT NOT NULL
+    , success INTEGER NOT NULL
+)
+;

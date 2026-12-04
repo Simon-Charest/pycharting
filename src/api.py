@@ -11,7 +11,7 @@ from uvicorn import run
 
 from src.auth import ADMINISTRATOR, ROLES, SESSION_COOKIE, SESSION_DAYS, NameTaken, SelfChange, create_account, delete_account, is_locked, list_accounts, session_user, sign_in, sign_out, update_account
 from src.constant import API_HOST, API_ORIGINS, API_PORT, API_RELOAD, UI_PATH
-from src.database import add_collection_item as add_item, change_collection_entry, ensure_collection_schema, get_collection_entries, get_entry_prices, get_owners, get_systems, open_database, rename_system
+from src.database import add_collection_item as add_item, add_login_attempt, get_login_attempts, change_collection_entry, ensure_collection_schema, get_collection_entries, get_entry_prices, get_owners, get_systems, open_database, rename_system
 from src.prices import ExchangeRateError, PriceChartingError, ProductNotFound, RateLimited, fetch_prices
 
 
@@ -43,7 +43,9 @@ PUBLIC_PATHS: tuple = ("/login", "/auth/", "/static/", "/health")
 VISITOR_PATHS: tuple = ("/", "/collection/entries")  # Matched whole: what anyone may read without an account
 READ_METHODS: tuple = ("GET", "HEAD", "OPTIONS")
 API_PATHS: tuple = ("/collection/", "/accounts")  # Answer with an error the page can read, rather than a redirect
-ADMINISTRATOR_PATHS: tuple = ("/users", "/accounts", "/systems", "/collection/systems")  # The Users and Systems pages, and their Web API
+ADMINISTRATOR_PATHS: tuple = ("/users", "/accounts", "/systems", "/collection/systems", "/logs")  # The Users, Systems and Logs pages, and their Web API
+PROXIES: tuple = ("127.0.0.1", "::1")  # NGINX, on the same machine: only it is trusted to say who the browser is
+USERNAME_LOGGED: int = 200  # Characters of a name kept in the logs, so that a long one cannot fill the database
 
 
 @app.middleware("http")
@@ -178,13 +180,31 @@ class Credentials(BaseModel):
     password: Annotated[str, StringConstraints(min_length=1, max_length=1024)]
 
 
+def client_ip(request: Request) -> str | None:
+    """The browser's address: the one NGINX passes on, or the connection's own when the browser reached the app directly."""
+
+    host: str | None = request.client.host if request.client else None
+
+    if host in PROXIES and request.headers.get("x-real-ip"):
+        return request.headers["x-real-ip"].strip()
+
+    return host
+
+
 @app.post("/auth/login")
 async def login(credentials: Credentials, request: Request, response: Response) -> dict:
+    ip: str | None = client_ip(request)
+    username: str = credentials.username[:USERNAME_LOGGED]
+
+    # A locked account's attempt is still one, and it fails
     if is_locked(credentials.username):
+        add_login_attempt(connection, ip, username, False)
+
         raise HTTPException(status_code=429, detail="too_many_attempts")
 
     # Not in a thread pool: the database connection is only ever used from the event loop
     token: str | None = sign_in(connection, credentials.username, credentials.password)
+    add_login_attempt(connection, ip, username, token is not None)
 
     if token is None:
         raise HTTPException(status_code=401, detail="invalid_credentials")
@@ -457,3 +477,17 @@ async def delete_user(id: int, request: Request) -> dict:
         raise HTTPException(status_code=404, detail="Account not found.")
 
     return {"message": "OK"}
+
+
+@app.get("/logs")
+async def logs_page() -> FileResponse:
+    """The Logs page, for administrators: every attempt to sign in."""
+
+    return FileResponse(UI_PATH.joinpath("logs.html"), media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/accounts/logins")
+async def login_attempts() -> list:
+    """Every attempt to sign in, the most recent first; its time is UTC."""
+
+    return get_login_attempts(connection)

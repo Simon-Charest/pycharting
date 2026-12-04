@@ -16,7 +16,7 @@ const TEXT = {
         "error.too_many_attempts": "Trop de tentatives. Réessayez dans 15 minutes.",
         "error.server": "Le serveur ne répond pas.",
         "footer.poweredBy": "Propulsé par Ubuntu, Python, NGINX, Let's Encrypt et Namecheap.",
-        "footer.privacy": "Ce site ne conserve aucune donnée sur ses visiteurs.",
+        "footer.privacy": "Ce site conserve uniquement des journaux de connexion à des fins de sécurité. Aucune transmission à des tiers.",
         "footer.copyright": "© SLCTI. Tous droits réservés."
     },
     en: {
@@ -33,7 +33,7 @@ const TEXT = {
         "error.too_many_attempts": "Too many attempts. Try again in 15 minutes.",
         "error.server": "The server is not responding.",
         "footer.poweredBy": "Powered by Ubuntu, Python, NGINX, Let's Encrypt and Namecheap.",
-        "footer.privacy": "This site keeps no data about its visitors.",
+        "footer.privacy": "This site only keeps sign-in logs, for security. Nothing is shared with third parties.",
         "footer.copyright": "© SLCTI. All rights reserved."
     }
 };

@@ -267,6 +267,19 @@ def delete_session(connection: Connection, token_hash: str) -> None:
     connection.commit()
 
 
+def add_login_attempt(connection: Connection, ip: str | None, username: str, success: bool) -> None:
+    """Remember a sign-in attempt, successful or not."""
+
+    connection.execute(SQL_PATH.joinpath("insert_login_attempt.sql").read_text(), {"ip": ip, "username": username, "success": int(success)})
+    connection.commit()
+
+
+def get_login_attempts(connection: Connection) -> list:
+    """Every sign-in attempt, the most recent first; the time is UTC, as yyyy-mm-dd hh:mm:ss."""
+
+    return [{**attempt, "success": bool(attempt["success"])} for attempt in execute(connection, SQL_PATH.joinpath("select_login_attempts.sql").read_text())]
+
+
 def change_collection_entry(connection: Connection, script: str, parameters: dict) -> bool:
     """Run an update or delete script from db/collection; return whether an entry was affected."""
 

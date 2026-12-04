@@ -1,3 +1,4 @@
+import re
 from fastapi.testclient import TestClient
 from pathlib import Path
 from pytest import fixture, raises
@@ -537,3 +538,65 @@ class TestVisitor:
         assert accounts == [(7, "simon", "Simon", "administrator"), (8, "retro", None, "collaborator")]
         assert sessions == [(8,)]  # The buyer stays signed in, now as a collaborator
         assert again == [(7, "simon", "administrator"), (8, "retro", "collaborator")]
+
+
+class TestLogs:
+    def test_every_attempt_to_sign_in_is_logged(self, client: TestClient) -> None:
+        # Arrange
+        client.post("/auth/login", json={"username": "nobody", "password": "wrong"})
+        client.post("/auth/login", json={"username": VIEWER[0], "password": "wrong"})
+
+        # Act
+        sign_in(client, ADMIN)
+        attempts: list = client.get("/accounts/logins").json()
+
+        # Assert: the most recent first, under the name typed, with the time as yyyy-mm-dd hh:mm:ss
+        assert [(attempt["username"], attempt["success"]) for attempt in attempts] == [(ADMIN[0], True), (VIEWER[0], False), ("nobody", False)]
+        assert all(re.fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}", attempt["attempted"]) for attempt in attempts)
+        assert {attempt["ip"] for attempt in attempts} == {"testclient"}
+        assert client.get("/logs").status_code == 200
+
+    def test_an_attempt_on_a_locked_account_is_logged_as_failed(self, client: TestClient) -> None:
+        # Arrange
+        for _ in range(auth.MAX_FAILURES):
+            client.post("/auth/login", json={"username": VIEWER[0], "password": "wrong"})
+
+        # Act
+        response = client.post("/auth/login", json={"username": VIEWER[0], "password": VIEWER[1]})
+
+        # Assert
+        sign_in(client, ADMIN)
+        attempts: list = client.get("/accounts/logins").json()
+        assert response.status_code == 429
+        assert [attempt["success"] for attempt in attempts] == [True] + [False] * (auth.MAX_FAILURES + 1)
+
+    def test_only_the_proxy_is_trusted_with_the_browser_address(self, client: TestClient, monkeypatch) -> None:
+        # Arrange: a browser that claims another address is not believed
+        client.post("/auth/login", json={"username": "spoofer", "password": "wrong"}, headers={"X-Real-IP": "203.0.113.9"})
+        monkeypatch.setattr(api, "PROXIES", ("testclient",))
+
+        # Act
+        client.post("/auth/login", json={"username": "proxied", "password": "wrong"}, headers={"X-Real-IP": "198.51.100.7"})
+
+        # Assert
+        sign_in(client, ADMIN)
+        ips: dict = {attempt["username"]: attempt["ip"] for attempt in client.get("/accounts/logins").json()}
+        assert (ips["spoofer"], ips["proxied"]) == ("testclient", "198.51.100.7")
+
+    def test_a_very_long_name_is_cut_short(self, client: TestClient) -> None:
+        # Act
+        client.post("/auth/login", json={"username": "x" * 5000, "password": "wrong"})
+
+        # Assert
+        sign_in(client, ADMIN)
+        assert len(client.get("/accounts/logins").json()[1]["username"]) == api.USERNAME_LOGGED
+
+    def test_only_administrators_see_the_logs(self, client: TestClient) -> None:
+        # Act and assert: no session
+        assert client.get("/accounts/logins").status_code == 401
+        assert client.get("/logs").headers["location"] == "/login"
+
+        # Act and assert: a collaborator
+        sign_in(client, VIEWER)
+        assert client.get("/accounts/logins").status_code == 403
+        assert client.get("/logs").headers["location"] == "/"

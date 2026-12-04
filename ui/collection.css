@@ -574,6 +574,48 @@ button.primary:disabled:hover {
     background: var(--surface-alt);
 }
 
+/* The Logs page: every attempt to sign in */
+.logs {
+    max-width: 900px;
+    min-height: 0;
+    margin-top: 16px;
+}
+
+.logs table {
+    width: 100%;
+}
+
+.logs .filters input,
+.logs .filters select {
+    width: 100%;
+    min-width: 0;
+}
+
+.logs th:nth-child(1) {
+    width: 26%;
+}
+
+.logs th:nth-child(2) {
+    width: 24%;
+}
+
+.logs th:nth-child(3) {
+    width: 32%;
+}
+
+.logs th:nth-child(4) {
+    width: 18%;
+}
+
+.logs td.success {
+    color: var(--gain);
+}
+
+.logs td.failure {
+    color: var(--danger);
+    font-weight: 600;
+}
+
 /* The Systems page, laid out like the Users one */
 .systems {
     max-width: 520px;

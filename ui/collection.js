@@ -5,7 +5,7 @@ const TRANSLATIONS = {
         "pageTitle": "PyCharting",
         "heading": "PyCharting",
         "footer.poweredBy": "Propulsé par Ubuntu, Python, NGINX, Let's Encrypt et Namecheap.",
-        "footer.privacy": "Ce site ne conserve aucune donnée sur ses visiteurs.",
+        "footer.privacy": "Ce site conserve uniquement des journaux de connexion à des fins de sécurité. Aucune transmission à des tiers.",
         "footer.copyright": "© SLCTI. Tous droits réservés.",
         "language": "Langue",
         "loading": "Chargement…",
@@ -57,6 +57,7 @@ const TRANSLATIONS = {
         "action.selectAll": "Tout sélectionner",
         "action.selectRow": "Sélectionner",
         "action.edit": "Modifier",
+        "action.duplicate": "Dupliquer",
         "action.delete": "Supprimer",
         "action.add": "Ajouter",
         "action.exportMarketplace": "Exporter vers Marketplace",
@@ -66,6 +67,7 @@ const TRANSLATIONS = {
         "action.updatePrices": "Mettre à jour les prix et la date depuis PriceCharting",
         "editor.heading": "Modifier l'entrée",
         "editor.addHeading": "Ajouter une entrée",
+        "editor.duplicateHeading": "Dupliquer l'entrée",
         "editor.chooseConsole": "Choisir un système…",
         "editor.newConsole": "Nouveau système…",
         "editor.cancel": "Annuler",
@@ -75,6 +77,7 @@ const TRANSLATIONS = {
         "nav.home": "Accueil",
         "nav.systems": "Systèmes",
         "nav.users": "Utilisateurs",
+        "nav.logs": "Journaux",
         "help": "Aide",
         "legend.heading": "Légende",
         "legend.previouslyOwned": "« {tag} » : un article possédé pendant l'enfance, puis racheté.",
@@ -106,7 +109,7 @@ const TRANSLATIONS = {
         "pageTitle": "PyCharting",
         "heading": "PyCharting",
         "footer.poweredBy": "Powered by Ubuntu, Python, NGINX, Let's Encrypt and Namecheap.",
-        "footer.privacy": "This site keeps no data about its visitors.",
+        "footer.privacy": "This site only keeps sign-in logs, for security. Nothing is shared with third parties.",
         "footer.copyright": "© SLCTI. All rights reserved.",
         "language": "Language",
         "loading": "Loading…",
@@ -158,6 +161,7 @@ const TRANSLATIONS = {
         "action.selectAll": "Select all",
         "action.selectRow": "Select",
         "action.edit": "Edit",
+        "action.duplicate": "Duplicate",
         "action.delete": "Delete",
         "action.add": "Add",
         "action.exportMarketplace": "Export to Marketplace",
@@ -167,6 +171,7 @@ const TRANSLATIONS = {
         "action.updatePrices": "Update prices and date from PriceCharting",
         "editor.heading": "Edit entry",
         "editor.addHeading": "Add an entry",
+        "editor.duplicateHeading": "Duplicate entry",
         "editor.chooseConsole": "Choose a system…",
         "editor.newConsole": "New system…",
         "editor.cancel": "Cancel",
@@ -176,6 +181,7 @@ const TRANSLATIONS = {
         "nav.home": "Home",
         "nav.systems": "Systems",
         "nav.users": "Users",
+        "nav.logs": "Logs",
         "help": "Help",
         "legend.heading": "Legend",
         "legend.previouslyOwned": "“{tag}”: an item owned as a child, then bought back.",
@@ -236,6 +242,8 @@ const FILTER_PRICES = [...PRICES, COMPLETE];
 const ROUTES = { item: "items", row: "rows" };
 const ICONS = {
     edit: ["M12 20h9", "M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"],
+    // Two sheets, one over the other: a copy
+    duplicate: ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2Z", "M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"],
     delete: ["M3 6h18", "M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2", "M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6", "M10 11v6", "M14 11v6"],
     add: ["M12 5v14", "M5 12h14"],
     // A spreadsheet: a page with its corner folded, and a grid of cells
@@ -249,6 +257,8 @@ const ICONS = {
     // A screen on its stand: the system an entry is played on
     systems: ["M3 4h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z", "M12 16v4", "M8 20h8"],
     users: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"],
+    // A page of lines: the record of what happened
+    logs: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M16 13H8", "M16 17H8", "M10 9H8"],
     logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"],
     login: ["M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "M10 17l5-5-5-5", "M15 12H3"],
     help: ["M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z", "M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3", "M12 17h.01"]
@@ -916,6 +926,7 @@ function renderRows(visible) {
         actions.append(
             priceChartingButton(entry),
             actionButton("edit", entry, "icon-button", () => openEditor(entry)),
+            actionButton("duplicate", entry, "icon-button", () => openDuplicateForm(entry)),
             actionButton("delete", entry, "icon-button danger", () => removeEntry(entry))
         );
         row.append(
@@ -1320,11 +1331,12 @@ function renderAccount() {
     const name = signedIn ? [account.first_name, account.last_name].filter(Boolean).join(" ") || account.username : "";
     element("account-name").textContent = signedIn ? t("account", { username: name, role: t(`role.${account.role}`) }) : "";
 
-    // A visitor signs in instead of out, and neither the Systems nor the Users page is theirs to see
+    // A visitor signs in instead of out, and none of the Systems, Users and Logs pages is theirs to see
     element("logout").hidden = !signedIn;
     element("login").hidden = signedIn;
     element("nav-systems").hidden = !signedIn;
     element("nav-users").hidden = !signedIn;
+    element("nav-logs").hidden = !signedIn;
 
     document.body.classList.toggle("hide-paid", !signedIn);  // A visitor sees neither Paid nor Difference
     document.body.classList.toggle("hide-owner", !signedIn);  // A visitor is not told whose each item is
@@ -1332,6 +1344,7 @@ function renderAccount() {
     element("update-visible-prices").disabled = !canEdit();
     setLinkEnabled(element("nav-systems"), canEdit());
     setLinkEnabled(element("nav-users"), canEdit());
+    setLinkEnabled(element("nav-logs"), canEdit());
 }
 
 // A link a collaborator cannot follow: visible, but disabled like the buttons
@@ -1608,6 +1621,25 @@ function openAddForm() {
     element("editor").showModal();
 }
 
+// A new entry filled in like an existing one, to change before it is added; nothing is stored until it is saved.
+// The copy is always an item, even of a spreadsheet row, and gets its owner's source like any new entry.
+function openDuplicateForm(entry) {
+    editing = null;
+    element("editor-heading").textContent = t("editor.duplicateHeading");
+    element("editor-error").hidden = true;
+    element("editor-fields").replaceChildren(
+        consoleField("group_name", entry.console),
+        field("name", t("column.title"), entry.title, { required: true }),
+        regionField(regionOf(entry)),
+        field("quantity", t("column.quantity"), entry.values.quantity ?? 1, { type: "number", min: 0 }),
+        ...priceFields(entry.values),
+        tagsField(TAGS, entry.values),
+        selectField("owner_id", t("column.owner"), owners, entry.values.owner_id ?? owners[0]?.id),
+        field("pricecharting", t("priceChartingLink"), entry.values.pricecharting, { type: "url" })
+    );
+    element("editor").showModal();
+}
+
 // Item, Manual and Box, the date of those prices, then what was paid
 // Changing Item, Manual or Box dates the prices today; the date can still be changed afterwards
 function priceFields(values) {
@@ -1836,6 +1868,7 @@ element("export").addEventListener("click", exportToExcel);
 element("nav-home").append(icon(ICONS.home));
 element("nav-systems").append(icon(ICONS.systems));
 element("nav-users").append(icon(ICONS.users));
+element("nav-logs").append(icon(ICONS.logs));
 element("logout").append(icon(ICONS.logout));
 element("login").append(icon(ICONS.login));
 element("help").append(icon(ICONS.help));

@@ -9,6 +9,7 @@ const TEXT = {
         "nav.home": "Accueil",
         "nav.systems": "Systèmes",
         "nav.users": "Utilisateurs",
+        "nav.logs": "Journaux",
         "action.logout": "Se déconnecter",
         "action.save": "Enregistrer",
         "action.delete": "Supprimer",
@@ -35,7 +36,7 @@ const TEXT = {
         "error.server": "Le serveur ne répond pas.",
         "error.status": "Erreur du serveur ({status}).",
         "footer.poweredBy": "Propulsé par Ubuntu, Python, NGINX, Let's Encrypt et Namecheap.",
-        "footer.privacy": "Ce site ne conserve aucune donnée sur ses visiteurs.",
+        "footer.privacy": "Ce site conserve uniquement des journaux de connexion à des fins de sécurité. Aucune transmission à des tiers.",
         "footer.copyright": "© SLCTI. Tous droits réservés."
     },
     en: {
@@ -45,6 +46,7 @@ const TEXT = {
         "nav.home": "Home",
         "nav.systems": "Systems",
         "nav.users": "Users",
+        "nav.logs": "Logs",
         "action.logout": "Sign out",
         "action.save": "Save",
         "action.delete": "Delete",
@@ -71,7 +73,7 @@ const TEXT = {
         "error.server": "The server is not responding.",
         "error.status": "Server error ({status}).",
         "footer.poweredBy": "Powered by Ubuntu, Python, NGINX, Let's Encrypt and Namecheap.",
-        "footer.privacy": "This site keeps no data about its visitors.",
+        "footer.privacy": "This site only keeps sign-in logs, for security. Nothing is shared with third parties.",
         "footer.copyright": "© SLCTI. All rights reserved."
     }
 };
@@ -83,6 +85,8 @@ const ICONS = {
     // A screen on its stand: the system an entry is played on
     systems: ["M3 4h18a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z", "M12 16v4", "M8 20h8"],
     users: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"],
+    // A page of lines: the record of what happened
+    logs: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M16 13H8", "M16 17H8", "M10 9H8"],
     logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"]
 };
 
@@ -359,6 +363,7 @@ document.querySelectorAll("[data-language]").forEach(button => button.addEventLi
 element("nav-home").append(icon(ICONS.home));
 element("nav-systems").append(icon(ICONS.systems));
 element("nav-users").append(icon(ICONS.users));
+element("nav-logs").append(icon(ICONS.logs));
 element("logout").append(icon(ICONS.logout));
 element("logout").addEventListener("click", signOut);
 element("remover-cancel").addEventListener("click", () => element("remover").close());

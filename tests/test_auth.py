@@ -1,4 +1,5 @@
 import re
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from pathlib import Path
 from pytest import fixture, raises
@@ -600,3 +601,55 @@ class TestLogs:
         sign_in(client, VIEWER)
         assert client.get("/accounts/logins").status_code == 403
         assert client.get("/logs").headers["location"] == "/"
+
+
+class TestEveryRoute:
+    """The buttons a page disables are only a convenience: the server itself refuses what the account may not do.
+
+    Every route of the app is tried, so that one added later is covered without being listed here.
+    """
+
+    @staticmethod
+    def routes() -> list:
+        return [
+            (method, route.path.replace("{id}", "1").replace("{kind}", "items"))
+            for route in api.app.routes if isinstance(route, APIRoute) and not route.path.startswith(api.PUBLIC_PATHS)
+            for method in sorted(route.methods - {"HEAD"})
+        ]
+
+    @staticmethod
+    def snapshot(connection: Connection) -> tuple:
+        tables: tuple = ("collection_items", "spreadsheet_rows", "owners", "users", "sessions", "login_attempts")
+
+        return tuple(connection.execute(f"SELECT * FROM {table} ORDER BY 1").fetchall() for table in tables)
+
+    def test_without_session_only_the_collection_page_and_what_is_for_sale_are_served(self, client: TestClient, connection: Connection) -> None:
+        # Arrange
+        before: tuple = self.snapshot(connection)
+
+        for method, path in self.routes():
+            # Act
+            response = client.request(method, path, json={})
+
+            # Assert
+            if method == "GET" and path in api.VISITOR_PATHS:
+                assert response.status_code == 200, (method, path)
+            else:
+                assert (response.status_code, response.headers.get("location")) in ((401, None), (303, "/login")), (method, path)
+
+        assert self.snapshot(connection) == before
+
+    def test_a_collaborator_can_change_nothing_nor_see_the_administration(self, client: TestClient, connection: Connection) -> None:
+        # Arrange
+        sign_in(client, VIEWER)
+        before: tuple = self.snapshot(connection)
+
+        for method, path in self.routes():
+            # Act
+            response = client.request(method, path, json={})
+
+            # Assert
+            if method != "GET" or path.startswith(api.ADMINISTRATOR_PATHS):
+                assert (response.status_code, response.headers.get("location")) in ((403, None), (303, "/")), (method, path)
+
+        assert self.snapshot(connection) == before

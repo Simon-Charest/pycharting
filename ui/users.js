@@ -23,6 +23,9 @@ const TEXT = {
         "column.role": "Rôle",
         "column.password": "Nouveau mot de passe",
         "column.actions": "Actions",
+        "filter.all": "Tous",
+        "filter.search": "Rechercher",
+        "filter.reset": "Réinitialiser les filtres",
         "new.username": "Nouveau compte",
         "new.password": "8 caractères ou plus",
         "unchanged": "Inchangé",
@@ -63,6 +66,9 @@ const TEXT = {
         "column.role": "Role",
         "column.password": "New password",
         "column.actions": "Actions",
+        "filter.all": "All",
+        "filter.search": "Search",
+        "filter.reset": "Reset the filters",
         "new.username": "New account",
         "new.password": "8 characters or more",
         "unchanged": "Unchanged",
@@ -95,6 +101,7 @@ const ICONS = {
     users: ["M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2", "M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"],
     // A page of lines: the record of what happened
     logs: ["M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z", "M14 2v6h6", "M16 13H8", "M16 17H8", "M10 9H8"],
+    reset: ["M18 6 6 18", "M6 6l12 12"],
     logout: ["M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4", "M16 17l5-5-5-5", "M21 12H9"]
 };
 
@@ -103,6 +110,12 @@ const element = id => document.getElementById(id);
 let language = "fr";
 let account = null;  // The signed-in administrator: { id, username, role }
 let users = [];
+let rows = new Map();  // Each account's row, by id: sorting and filtering move and hide them, keeping what is being typed
+let sort = null;  // { key, direction }; none keeps the server's order: administrators first, then by name
+
+// The columns that sort and filter; the password is never stored as such, so there is nothing to sort it by
+const SORTABLE = { username: "column.username", first_name: "column.firstName", last_name: "column.lastName", role: "column.role" };
+const HEADERS = [...Object.entries(SORTABLE), ["password", "column.password"], ["actions", "column.actions"]];
 
 function t(key, parameters = {}) {
     return TEXT[language][key].replace(/\{(\w+)\}/g, (_, name) => parameters[name]);
@@ -146,6 +159,7 @@ function setLanguage(value, remember = false) {
     }
 
     renderAccount();
+    renderHeaders();
     renderUsers();
 }
 
@@ -262,6 +276,7 @@ function cell(...children) {
 function renderUsers() {
     const body = element("users");
     body.replaceChildren();
+    rows = new Map();
 
     for (const user of users) {
         const self = user.id === account?.id;
@@ -285,6 +300,66 @@ function renderUsers() {
         const row = document.createElement("tr");
         row.append(cell(username), cell(firstName), cell(lastName), cell(role), cell(password), actions);
         body.append(row);
+        rows.set(user.id, row);
+    }
+
+    applyView();
+}
+
+function renderHeaders() {
+    const headers = element("headers");
+    headers.replaceChildren();
+
+    for (const [key, label] of HEADERS) {
+        const header = document.createElement("th");
+        header.scope = "col";
+
+        if (key in SORTABLE) {
+            const active = sort?.key === key;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.textContent = t(label) + (active ? (sort.direction === 1 ? " ▲" : " ▼") : "");
+            button.addEventListener("click", () => {
+                sort = { key, direction: active ? -sort.direction : 1 };
+                renderHeaders();
+                applyView();
+            });
+            header.setAttribute("aria-sort", active ? (sort.direction === 1 ? "ascending" : "descending") : "none");
+            header.append(button);
+        }
+        else {
+            const span = document.createElement("span");
+            span.textContent = t(label);
+            header.append(span);
+        }
+
+        headers.append(header);
+    }
+}
+
+const normalize = text => (text ?? "").toLocaleLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "");
+
+// What an account is sorted and filtered by: as saved, not as being typed; a role by its name in the page's language
+function valueOf(user, key) {
+    return key === "role" ? t(`role.${user.role}`) : user[key] ?? "";
+}
+
+// Puts the rows in order and hides those the filters leave out, without rebuilding them
+function applyView() {
+    const searches = ["username", "first_name", "last_name"].map(key => [key, normalize(element(`filter-${key}`).value.trim())]).filter(([, wanted]) => wanted);
+    const role = element("filter-role").value;
+    const collator = new Intl.Collator(language, { numeric: true, sensitivity: "base" });
+    const ordered = sort ? [...users].sort((left, right) => {
+        const [a, b] = [valueOf(left, sort.key), valueOf(right, sort.key)];
+
+        // An empty name goes last, whichever the direction
+        return (a === "") - (b === "") || sort.direction * collator.compare(a, b);
+    }) : users;
+
+    for (const user of ordered) {
+        const row = rows.get(user.id);
+        row.hidden = !searches.every(([key, wanted]) => normalize(user[key]).includes(wanted)) || (role !== "" && user.role !== role);
+        element("users").append(row);
     }
 }
 
@@ -403,6 +478,14 @@ element("nav-logs").append(icon(ICONS.logs));
 element("logout").append(icon(ICONS.logout));
 element("logout").addEventListener("click", signOut);
 element("add-user").append(icon(ICONS.add));
+document.querySelectorAll(".filters input, .filters select").forEach(filter => filter.addEventListener("input", applyView));
+element("filter-reset").append(icon(ICONS.reset));
+element("filter-reset").addEventListener("click", () => {
+    document.querySelectorAll(".filters input, .filters select").forEach(filter => filter.value = "");
+    sort = null;
+    renderHeaders();
+    applyView();
+});
 element("add-user").addEventListener("click", addUser);
 setLanguage(initialLanguage());
 

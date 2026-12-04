@@ -83,7 +83,7 @@ const element = id => document.getElementById(id);
 let language = "fr";
 let account = null;  // The signed-in administrator
 let attempts = [];  // As the server gives them, each with its local time added
-let sort = { key: "attempted", direction: -1 };  // The most recent first
+let sort = { key: "attempted", direction: 1 };  // The oldest first
 
 function t(key, parameters = {}) {
     return TEXT[language][key].replace(/\{(\w+)\}/g, (_, name) => parameters[name]);
@@ -210,8 +210,8 @@ function visibleAttempts() {
     return attempts
         .filter(attempt => searches.every(([key, wanted]) => normalize(attempt[key]).includes(wanted)))
         .filter(attempt => !status || statusOf(attempt) === status)
-        // Equal values keep the most recent first
-        .sort((left, right) => sort.direction * collator.compare(valueOf(left, sort.key), valueOf(right, sort.key)) || right.id - left.id);
+        // Equal values keep the order they happened in
+        .sort((left, right) => sort.direction * collator.compare(valueOf(left, sort.key), valueOf(right, sort.key)) || left.id - right.id);
 }
 
 function renderHeaders() {
@@ -226,8 +226,8 @@ function renderHeaders() {
         button.type = "button";
         button.textContent = t(`column.${key}`) + (active ? (sort.direction === 1 ? " ▲" : " ▼") : "");
         button.addEventListener("click", () => {
-            // A first click on the date shows the most recent first; on the others, A to Z
-            sort = { key, direction: active ? -sort.direction : (key === "attempted" ? -1 : 1) };
+            // A first click shows the oldest first, or A to Z
+            sort = { key, direction: active ? -sort.direction : 1 };
             render();
         });
         header.setAttribute("aria-sort", active ? (sort.direction === 1 ? "ascending" : "descending") : "none");

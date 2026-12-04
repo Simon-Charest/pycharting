@@ -677,7 +677,7 @@ class TestClientAddress:
         # Assert: shown as IPv4
         assert connection.execute("SELECT ip FROM login_attempts").fetchone()[0] == "192.168.1.2"
 
-    def test_a_local_address_comes_after_the_network_public_one(self, client: TestClient, connection: Connection, monkeypatch) -> None:
+    def test_a_local_address_gives_way_to_the_network_public_one(self, client: TestClient, connection: Connection, monkeypatch) -> None:
         # Arrange: a browser on the server's own network, whose public address the site's name gives
         monkeypatch.setattr(api, "PROXIES", ("testclient",))
         monkeypatch.setattr(api, "PUBLIC_HOST", "site.example")
@@ -689,7 +689,7 @@ class TestClientAddress:
         client.post("/auth/login", json={"username": "visitor", "password": "wrong"}, headers={"X-Real-IP": "8.8.8.8"})
 
         # Assert: a public address needs nothing beside it
-        assert [row[0] for row in connection.execute("SELECT ip FROM login_attempts ORDER BY id")] == ["8.8.4.4 (192.168.0.66)", "8.8.8.8"]
+        assert [row[0] for row in connection.execute("SELECT ip FROM login_attempts ORDER BY id")] == ["8.8.4.4", "8.8.8.8"]
 
     def test_without_the_public_address_the_local_one_stays_alone(self, client: TestClient, connection: Connection, monkeypatch) -> None:
         # Arrange: the name cannot be resolved

@@ -607,7 +607,7 @@ button.primary:disabled:hover {
     width: 18%;
 }
 
-/* A public address and, beside it, a local one stay on one line */
+/* An address stays on one line */
 .logs td:nth-child(2) {
     white-space: nowrap;
 }

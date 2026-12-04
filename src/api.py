@@ -241,7 +241,7 @@ async def public_address() -> str | None:
 
 async def logged_ip(request: Request) -> str | None:
     """The address logged for a sign-in. A browser on the server's own network reaches it without crossing the Internet,
-    so no public address comes with it: the network's own is shown first, then the local one, in parentheses."""
+    so no public address comes with it: the network's own is logged instead, or the local one if it cannot be found."""
 
     ip: str | None = client_ip(request)
 
@@ -252,7 +252,7 @@ async def logged_ip(request: Request) -> str | None:
 
     public: str | None = await public_address() if local else None
 
-    return f"{public} ({ip})" if public else ip
+    return public or ip
 
 
 @app.post("/auth/login")

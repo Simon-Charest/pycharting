@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from asyncio import wait_for
 from fastapi.staticfiles import StaticFiles
 from ipaddress import IPv6Address, ip_address
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
@@ -11,7 +12,10 @@ from typing import Annotated, Any, Literal
 from uvicorn import run
 
 from src.auth import ADMINISTRATOR, ROLES, SESSION_COOKIE, SESSION_DAYS, NameTaken, SelfChange, create_account, delete_account, is_locked, list_accounts, session_user, sign_in, sign_out, update_account
-from src.constant import API_HOST, API_ORIGINS, API_PORT, API_RELOAD, UI_PATH
+from socket import AF_INET, SOCK_STREAM, getaddrinfo
+from time import monotonic
+
+from src.constant import API_HOST, API_ORIGINS, API_PORT, API_RELOAD, PUBLIC_HOST, UI_PATH
 from src.database import add_collection_item as add_item, add_login_attempt, get_login_attempts, change_collection_entry, ensure_collection_schema, get_collection_entries, get_entry_prices, get_owners, get_systems, open_database, rename_system
 from src.prices import ExchangeRateError, PriceChartingError, ProductNotFound, RateLimited, fetch_prices
 
@@ -47,6 +51,8 @@ API_PATHS: tuple = ("/collection/", "/accounts")  # Answer with an error the pag
 ADMINISTRATOR_PATHS: tuple = ("/users", "/accounts", "/systems", "/collection/systems", "/logs")  # The Users, Systems and Logs pages, and their Web API
 PROXIES: tuple = ("127.0.0.1", "::1")  # NGINX, on the same machine: only it is trusted to say who the browser is
 USERNAME_LOGGED: int = 200  # Characters of a name kept in the logs, so that a long one cannot fill the database
+PUBLIC_ADDRESS_SECONDS: tuple = (3600, 60)  # How long the network's public address is remembered: once found, and when not
+_public_address: dict = {"address": None, "expires": 0.0}
 
 
 @app.middleware("http")
@@ -209,9 +215,49 @@ def client_ip(request: Request) -> str | None:
     return str(next((address for address in addresses if address.is_global), addresses[0] if addresses else host))
 
 
+def lookup_public_address(host: str) -> str | None:
+    """The public IPv4 address the site's name points to, which is that of the network the server is on."""
+
+    for *_, address in getaddrinfo(host, None, AF_INET, SOCK_STREAM):
+        if ip_address(address[0]).is_global:
+            return address[0]
+
+    return None
+
+
+async def public_address() -> str | None:
+    """The network's public address, looked up at most once an hour; None if it cannot be found."""
+
+    if PUBLIC_HOST and monotonic() >= _public_address["expires"]:
+        try:
+            _public_address["address"] = await wait_for(run_in_threadpool(lookup_public_address, PUBLIC_HOST), timeout=3)
+        except Exception:
+            _public_address["address"] = None
+
+        _public_address["expires"] = monotonic() + PUBLIC_ADDRESS_SECONDS[0 if _public_address["address"] else 1]
+
+    return _public_address["address"] if PUBLIC_HOST else None
+
+
+async def logged_ip(request: Request) -> str | None:
+    """The address logged for a sign-in. A browser on the server's own network reaches it without crossing the Internet,
+    so no public address comes with it: the network's own is shown first, then the local one, in parentheses."""
+
+    ip: str | None = client_ip(request)
+
+    try:
+        local: bool = not ip_address(ip or "").is_global
+    except ValueError:
+        return ip  # Not an address at all
+
+    public: str | None = await public_address() if local else None
+
+    return f"{public} ({ip})" if public else ip
+
+
 @app.post("/auth/login")
 async def login(credentials: Credentials, request: Request, response: Response) -> dict:
-    ip: str | None = client_ip(request)
+    ip: str | None = await logged_ip(request)
     username: str = credentials.username[:USERNAME_LOGGED]
 
     # A locked account's attempt is still one, and it fails

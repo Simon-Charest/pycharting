@@ -37,3 +37,5 @@ API_RELOAD: bool = _flag("API_RELOAD")
 DATABASE_FILE: Path = ROOT_PATH.joinpath(_text("DATABASE_FILE"))
 DATABASE_PASSWORD: str = _text("DATABASE_PASSWORD")
 REQUEST_TIMEOUT: float = float(_text("REQUEST_TIMEOUT"))
+# The site's public name: its DNS gives the network's public address, shown beside a local one in the logs. Empty: none.
+PUBLIC_HOST: str = getenv("PUBLIC_HOST", "pycharting.slcti.ca").strip()

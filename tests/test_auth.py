@@ -653,3 +653,25 @@ class TestEveryRoute:
                 assert (response.status_code, response.headers.get("location")) in ((403, None), (303, "/")), (method, path)
 
         assert self.snapshot(connection) == before
+
+
+class TestClientAddress:
+    def test_a_public_address_is_preferred_to_a_local_one(self, client: TestClient, connection: Connection, monkeypatch) -> None:
+        # Arrange: NGINX passes on a local address first, then a public one
+        monkeypatch.setattr(api, "PROXIES", ("testclient",))
+
+        # Act
+        client.post("/auth/login", json={"username": "visitor", "password": "wrong"}, headers={"X-Real-IP": "10.0.0.5", "X-Forwarded-For": "192.168.1.2, 8.8.8.8"})
+
+        # Assert
+        assert connection.execute("SELECT ip FROM login_attempts").fetchone()[0] == "8.8.8.8"
+
+    def test_without_a_public_address_the_local_one_is_kept(self, client: TestClient, connection: Connection, monkeypatch) -> None:
+        # Arrange
+        monkeypatch.setattr(api, "PROXIES", ("testclient",))
+
+        # Act
+        client.post("/auth/login", json={"username": "visitor", "password": "wrong"}, headers={"X-Real-IP": "::ffff:192.168.1.2"})
+
+        # Assert: shown as IPv4
+        assert connection.execute("SELECT ip FROM login_attempts").fetchone()[0] == "192.168.1.2"

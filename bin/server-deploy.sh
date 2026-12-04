@@ -43,6 +43,44 @@ missing=0
 [ -f "${database:-data/database.sqlite}" ] || { echo "Missing: $dir/${database:-data/database.sqlite} (copy the database from your PC)"; missing=1; }
 [ "$missing" = 0 ] || exit 1
 
+# NGINX's configuration, from bin/nginx, where each file's first line names where it goes. Installed only when it differs;
+# if nginx -t refuses the result, every file goes back as it was, and NGINX is left untouched
+if command -v nginx >/dev/null; then
+    backup="$(mktemp -d)"
+    changed=()
+
+    for source in bin/nginx/*.conf; do
+        target="$(head -n 1 "$source" | sed -nE 's|^# (/etc/nginx/[^:]+):.*|\1|p')"
+
+        if [ -z "$target" ] || [ ! -d "$(dirname "$target")" ] || cmp -s "$source" "$target"; then
+            continue
+        fi
+
+        [ -f "$target" ] && cp "$target" "$backup/$(basename "$target")"
+        run_sudo install -m 644 "$source" "$target"
+        changed+=("$target")
+    done
+
+    if [ "${#changed[@]}" -gt 0 ]; then
+        if run_sudo nginx -t -q; then
+            run_sudo systemctl reload nginx
+            echo "NGINX reloaded with: ${changed[*]}"
+        else
+            for target in "${changed[@]}"; do
+                if [ -f "$backup/$(basename "$target")" ]; then
+                    run_sudo install -m 644 "$backup/$(basename "$target")" "$target"
+                else
+                    run_sudo rm -f "$target"
+                fi
+            done
+
+            echo "NGINX refused the new configuration; the previous one is back in place."
+        fi
+    fi
+
+    rm -rf "$backup"
+fi
+
 unit="$(mktemp)"
 sed -e "s|@USER@|$(id -un)|g" -e "s|@DIR@|$dir|g" -e "s|@PORT@|$port|g" bin/pycharting.service > "$unit"
 run_sudo install -m 644 "$unit" "/etc/systemd/system/$service"

@@ -4,6 +4,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from ipaddress import IPv6Address, ip_address
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlcipher3.dbapi2 import Connection
 from typing import Annotated, Any, Literal
@@ -181,14 +182,31 @@ class Credentials(BaseModel):
 
 
 def client_ip(request: Request) -> str | None:
-    """The browser's address: the one NGINX passes on, or the connection's own when the browser reached the app directly."""
+    """The browser's address, public rather than local whenever one is known.
+
+    Behind NGINX, the connection comes from the machine itself: the browser's address is in X-Real-IP, then in
+    X-Forwarded-For, which only NGINX is trusted to send. The first public address wins; failing one, the first local one.
+    """
 
     host: str | None = request.client.host if request.client else None
+    candidates: list = []
 
-    if host in PROXIES and request.headers.get("x-real-ip"):
-        return request.headers["x-real-ip"].strip()
+    if host in PROXIES:
+        candidates += [request.headers.get("x-real-ip", ""), *request.headers.get("x-forwarded-for", "").split(",")]
 
-    return host
+    candidates.append(host or "")
+    addresses: list = []
+
+    for candidate in candidates:
+        try:
+            addresses.append(ip_address(candidate.strip()))
+        except ValueError:
+            continue  # Empty, or not an address
+
+    # An IPv4 address carried in IPv6 (::ffff:a.b.c.d) is shown as itself
+    addresses = [address.ipv4_mapped or address if isinstance(address, IPv6Address) else address for address in addresses]
+
+    return str(next((address for address in addresses if address.is_global), addresses[0] if addresses else host))
 
 
 @app.post("/auth/login")

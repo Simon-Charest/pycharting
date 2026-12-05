@@ -322,7 +322,7 @@ let editing = null;
 let viewRestored = false;
 let account;  // The signed-in account, { username, role }; null for a visitor, undefined until known
 let bulkUpdate = null;  // The update of every visible entry, while it runs
-let selected = new Set();  // The checked rows, by "kind:id"; when any is checked, only they count in the totals
+let selected = new Set();  // The checked rows, by "kind:id"
 
 function t(key, parameters = {}) {
     return TRANSLATIONS[language][key].replace(/\{(\w+)\}/g, (_, name) => parameters[name]);
@@ -969,16 +969,9 @@ function render() {
 // Tags whose entries stay out of the totals: not owned, or with no (or little) collector value
 const UNCOUNTED_TAGS = ["wishlist", "reproduction", "virtual", "damaged", "sold"];
 
-// When rows are checked, only they count, tags and all; otherwise every visible row except the uncounted tags
-function countedEntries(visible) {
-    const chosen = visible.filter(isSelected);
-
-    return chosen.length ? chosen : visible.filter(entry => !UNCOUNTED_TAGS.some(key => entry.values[key]));
-}
-
-// Totals of the counted entries; an X means owned, but has no price to add
+// Totals of the visible entries, except those with an uncounted tag; an X means owned, but has no price to add
 function renderTotals(visible) {
-    visible = countedEntries(visible);
+    visible = visible.filter(entry => !UNCOUNTED_TAGS.some(key => entry.values[key]));
     element("total-quantity").textContent = visible.reduce((sum, entry) => sum + entry.values.quantity, 0);
 
     // Each total is the sum of its column as shown: a part that the Complete price replaces does not add in

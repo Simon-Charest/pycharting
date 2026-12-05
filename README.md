@@ -100,7 +100,7 @@ Each entry is stored under a system name, which is also what PriceCharting is as
 - A name PriceCharting does not know leaves its entries to a plain search for their prices, so prefer one of the names it knows (see `CONSOLE_SLUGS` in `src/prices.py`).
 
 ## Deployment
-1. Set the `DEPLOY_*` settings in `.env` (see `.env.example`);
+1. Set the `DEPLOY_*` settings in `.env` (see `.env.example`); `DEPLOY_HOST` and `DEPLOY_SSH_PORT` select the SSH destination, while `DEPLOY_PORT` is the application's local listening port on the server;
 2. The first time only, once the repository is cloned on the server, copy `.env` and the database there (`DEPLOY_DIR/.env` and `DEPLOY_DIR/data/database.sqlite`): they are never in Git;
 3. Deploy: commits and pushes every change, updates the server, (re)starts its service on `127.0.0.1:8000`, then brings back a copy of the production database, kept in `data/backups` and copied over the local one (`python . backup FILE` makes such a copy, even while the site runs):
 ```
